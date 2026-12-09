@@ -156,6 +156,48 @@ h1 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:
 .cc-alg{font-family:var(--mono);font-size:12.5px;line-height:1.6;opacity:.92;word-break:break-word}
 .empty{padding:26px 10px;text-align:center;color:var(--muted);font-size:13px}
 
+/* ---------- view switch ---------- */
+.viewseg{display:flex;gap:4px;margin:0 0 9px;max-width:520px}
+.viewseg button{border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:650;padding:5px 11px;border-radius:8px;transition:background .15s,color .15s}
+.viewseg button.on{background:var(--accent-soft);color:var(--accent)}
+/* display:flex 会覆盖 UA 的 [hidden]，需显式声明 */
+.field[hidden],.list[hidden],.chips[hidden],.listhead[hidden],.pad[hidden],.reclist[hidden]{display:none}
+
+/* ---------- record mode ---------- */
+#qr{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);
+  font-family:var(--mono);font-size:16px;font-weight:650;letter-spacing:.12em;padding:0}
+#qr::placeholder{font-family:var(--sans);font-size:13px;font-weight:400;letter-spacing:0;color:var(--muted)}
+.reclist{display:flex;flex-direction:column;gap:8px}
+.rghead{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--muted);padding:8px 2px 2px;letter-spacing:.03em}
+.rghead::before{content:"";width:3px;height:11px;border-radius:2px;background:var(--accent);opacity:.75;flex:0 0 auto}
+.rcard{background:var(--panel);border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.rcard.open{border-color:var(--accent)}
+.rcard.open .rc-alg{display:none}
+.rc-code .bx{color:#c0393e;font-weight:700}
+@media (prefers-color-scheme:dark){ .rc-code .bx{color:#ffa6a9} }
+.rc-head{display:flex;flex-direction:column;gap:6px;width:100%;border:0;background:transparent;text-align:left;padding:10px 12px}
+.rc-top{display:flex;align-items:center;gap:9px}
+.rc-idx{font-family:var(--mono);font-size:10.5px;color:var(--muted);flex:0 0 auto;min-width:13px}
+.rc-code{font-family:var(--mono);font-size:15px;font-weight:700;white-space:nowrap;flex:1;min-width:0}
+.rc-code b{font-weight:700;margin-left:.42em}
+.rc-code .bf{font-style:normal;font-weight:500;color:var(--muted);font-size:13px}
+.rcard .badge{font-size:10px;padding:3px 7px;border-radius:7px;flex:0 0 auto}
+.rc-alg{font-family:var(--mono);font-size:12.5px;color:var(--muted);line-height:1.55;word-break:break-word;padding-left:22px}
+.rcard.rbad{border-color:#e5484d;background:rgba(229,72,77,.055)}
+.rmsg{font-size:12px;color:#c0393e;line-height:1.6;padding-left:22px}
+@media (prefers-color-scheme:dark){
+  .rcard.rbad{background:rgba(229,72,77,.10)}
+  .rmsg{color:#ffa6a9}
+}
+.rc-body{border-top:1px solid var(--line);padding:0 12px 4px;margin-top:2px}
+.rc-body .card{border:0;box-shadow:none;background:transparent;padding:12px 0 6px;animation:none;border-radius:0}
+.rc-body .card .acts{margin-top:8px}
+.main.rec{display:block}
+@media (min-width:1000px){
+  .main.rec .reclist{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
+  .main.rec .rghead{grid-column:1 / -1}
+}
+
 /* ---------- tags ---------- */
 .tag-pure{--tb:#dcfce7;--tf:#15803d}
 .tag-di{--tb:#dcfce7;--tf:#15803d}
@@ -258,12 +300,20 @@ h1 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:
       <button data-mode="corner" class="on">角块<em>378</em></button>
       <button data-mode="edge">棱块<em>440</em></button>
     </div>
-    <div class="field">
+    <div class="viewseg" id="viewseg">
+      <button type="button" data-view="single" class="on">单条查询</button>
+      <button type="button" data-view="record">整串记录</button>
+    </div>
+    <div class="field" id="fieldSingle">
       <input id="q" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="输入编码（缓冲块可省略）" enterkeyhint="done">
       <button class="fbtn" id="btnClear" hidden aria-label="清空">✕</button>
       <button class="fbtn" id="btnRand" aria-label="随机一例" title="随机一例">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
       </button>
+    </div>
+    <div class="field" id="fieldRec" hidden>
+      <input id="qr" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="输入完整编码串，如 AL CD| XK" enterkeyhint="done">
+      <button class="fbtn" id="btnClearRec" hidden aria-label="清空">✕</button>
     </div>
   </header>
 
@@ -278,9 +328,13 @@ h1 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:
         <div class="pad" id="pad"></div>
       </div>
       <div class="chips" id="chips"></div>
-      <div class="listhead"><span id="listCount"></span><span id="listHint"></span></div>
+      <div class="listhead" id="listhead"><span id="listCount"></span><span id="listHint"></span></div>
       <div class="list" id="list"></div>
       <button class="more" id="more" hidden></button>
+      <div id="recblock" hidden>
+        <div class="listhead"><span id="recCount"></span><span id="recHint"></span></div>
+        <div class="reclist" id="reclist"></div>
+      </div>
     </div>
   </main>
 
@@ -393,7 +447,11 @@ function findIdx(arr,ch){
 
 var S = {
   mode: get("bh3.mode","corner"),
+  view: "single",
   q: "",
+  rec: "",
+  recParsed: null,
+  recOpen: {},
   fam: "all",
   hidden: get("bh3.hide","0")==="1",
   padOpen: get("bh3.pad", (window.innerWidth<760?"1":"0"))==="1",
@@ -524,6 +582,36 @@ function renderChips(){
 /* ---------- render: detail ---------- */
 function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
+/* 单个三循环的详情卡（详情栏与记录模式共用）；compact=true 时省略「随机一例」 */
+function cardHTML(c, compact){
+  var m = M[S.mode], arr = S.arr[S.mode], algs = c.algs, first = algs[0], fam = famOf(first.c), cycle = "", h = "";
+  for(var i=0;i<3;i++){
+    var t = c.s[i], ch = arr[m.map[t]], fc = FACE[t.charAt(0)];
+    cycle += (i? '<span class="ar">→</span>':'') + '<span class="cwrap'+(i===0?' buf':'')+'"><b class="cl" style="--fc:var('+fc+')">'+esc(i===0?'('+ch+')':ch)+'</b><span class="ct">'+t+'</span></span>';
+  }
+  h += '<div class="card"><div class="chead">';
+  h += '<span class="badge '+FAM[fam].tag+'">'+esc(first.c)+'</span>';
+  h += '<span class="cmeta">'+(algs.length>1 ? algs.length+" 个公式" : first.n+" "+first.m)+'</span></div>';
+  h += '<div class="cycle">'+cycle+'</div>';
+  if(S.scheme[S.mode]!==ABC){
+    h += '<div class="note">Speffz：(' + ABC.charAt(m.map[c.s[0]]) + ') → ' + ABC.charAt(m.map[c.s[1]]) + ' → ' + ABC.charAt(m.map[c.s[2]]) + '</div>';
+  }
+  h += '<div class="hr"></div><div class="algs">';
+  for(var j=0;j<algs.length;j++){
+    var a = algs[j], txt = a.a;
+    h += '<div class="alg">';
+    if(algs.length>1){
+      h += '<div class="alghead"><span class="aname"><em>'+NUM[j]+'</em>'+esc(a.c)+'</span><span class="astep">'+a.n+' '+a.m+'</span></div>';
+    }
+    h += '<div class="algtext'+(S.hidden?' masked':'')+'">'+esc(txt)+'</div></div>';
+  }
+  h += '</div><div class="acts">';
+  h += '<button data-act="copy">复制公式</button>';
+  if(!compact) h += '<button data-act="rand">随机一例</button>';
+  h += '</div></div>';
+  return h;
+}
+
 function renderDetail(info, focus){
   var el = $("#detail"), col = $("#detailcol"), m = M[S.mode], arr = S.arr[S.mode], h = "";
 
@@ -539,38 +627,118 @@ function renderDetail(info, focus){
   } else if(info.k==="miss"){
     h = '<div class="msgcard">未收录该三循环的公式。请确认编码属于'+(S.mode==="corner"?"角块":"棱块")+'，或在设置中核对编码方案。</div>';
   } else {
-    var c = info.c, algs = c.algs, first = algs[0], fam = famOf(first.c);
-    var cycle = "";
-    for(var i=0;i<3;i++){
-      var t = c.s[i], ch = arr[m.map[t]], fc = FACE[t.charAt(0)];
-      cycle += (i? '<span class="ar">→</span>':'') + '<span class="cwrap'+(i===0?' buf':'')+'"><b class="cl" style="--fc:var('+fc+')">'+esc(i===0?'('+ch+')':ch)+'</b><span class="ct">'+t+'</span></span>';
-    }
-    h += '<div class="card"><div class="chead">';
-    h += '<span class="badge '+FAM[fam].tag+'">'+esc(first.c)+'</span>';
-    h += '<span class="cmeta">'+(algs.length>1 ? algs.length+" 个公式" : first.n+" "+first.m)+'</span></div>';
-    h += '<div class="cycle">'+cycle+'</div>';
-    if(S.scheme[S.mode]!==ABC){
-      h += '<div class="note">Speffz：(' + ABC.charAt(m.map[c.s[0]]) + ') → ' + ABC.charAt(m.map[c.s[1]]) + ' → ' + ABC.charAt(m.map[c.s[2]]) + '</div>';
-    }
-    h += '<div class="hr"></div><div class="algs">';
-    for(var j=0;j<algs.length;j++){
-      var a = algs[j], txt = a.a;
-      h += '<div class="alg">';
-      if(algs.length>1){
-        h += '<div class="alghead"><span class="aname"><em>'+NUM[j]+'</em>'+esc(a.c)+'</span><span class="astep">'+a.n+' '+a.m+'</span></div>';
-      }
-      h += '<div class="algtext'+(S.hidden?' masked':'')+'">'+esc(txt)+'</div></div>';
-    }
-    h += '</div><div class="acts">';
-    h += '<button data-act="copy">复制公式</button>';
-    h += '<button data-act="rand">随机一例</button>';
-    h += '</div></div>';
+    h = cardHTML(info.c, false);
   }
   el.innerHTML = h;
   if(focus && window.innerWidth < 960){
     var top = el.getBoundingClientRect().top + window.pageYOffset - 8;
     window.scrollTo({top: top, behavior:"smooth"});
   }
+}
+
+/* ---------- record mode ---------- */
+/* 强分隔符 = 循环边界；空格/逗号等仅作配对分组，不影响解析结果 */
+var SEP_STRONG = /[|｜;；\n\r]+/;
+var SEP_WEAK = /[\s,，、·\/]+/;
+
+function parseRecord(str, mode){
+  var m = M[mode], arr = S.arr[mode], buf = m.buffer;
+  var raw = String(str == null ? "" : str);
+  var segs = raw.split(SEP_STRONG).map(function(x){ return Array.from(x.replace(/[\s,，、·\/]+/g, "")); });
+  var groups = [], total = 0, letters = 0, ok = 0, bad = 0;
+
+  segs.forEach(function(chars){
+    if(!chars.length) return;
+    letters += chars.length;
+    var pairs = [];
+    for(var i=0;i<chars.length;i+=2){
+      var a = chars[i], b = chars[i+1], it = {a:a, b:b};
+      if(b === undefined){ it.k = "half"; }
+      else {
+        var ia = findIdx(arr, a), ib = findIdx(arr, b);
+        if(ia<0 || ib<0){ it.k = "bad"; it.ch = ia<0 ? a : b; it.badSide = ia<0 ? "a" : "b"; }
+        else if(ia===buf || ib===buf){ it.k = "bufin"; it.badSide = ia===buf ? "a" : "b"; }
+        else if(!m.used[m.stk[ia]] || !m.used[m.stk[ib]]){ it.k = "unused"; it.badSide = !m.used[m.stk[ia]] ? "a" : "b"; }
+        else if(ia===ib){ it.k = "dup"; it.badSide = "both"; }
+        else {
+          var c = m.by[[m.stk[buf], m.stk[ia], m.stk[ib]].join(" ")];
+          if(c){ it.k = "ok"; it.c = c; } else { it.k = "miss"; }
+        }
+      }
+      total++;
+      if(it.k === "ok") ok++; else bad++;
+      pairs.push(it);
+    }
+    groups.push({pairs:pairs});
+  });
+
+  return {groups:groups, hasSep:segs.length>1, total:total, ok:ok, bad:bad, letters:letters};
+}
+
+function recCardHTML(it, idx, open){
+  var m = M[S.mode], arr = S.arr[S.mode], bufCh = arr[m.buffer];
+
+  if(it.k !== "ok"){
+    var msg = "", bad = it.badSide;
+    var stickerOf = function(ch){
+      var ix = findIdx(arr, ch);
+      return ix < 0 ? "" : "（贴纸 " + m.stk[ix] + "）";
+    };
+    if(it.k === "half")        msg = "只有一个编码，未配对（可能是奇偶校验或录入中断）";
+    else if(it.k === "bad")    msg = "编码 " + esc(it.ch) + " 不在当前编码方案中";
+    else if(it.k === "bufin")  msg = "这是缓冲块 " + esc(bad === "a" ? it.a : it.b) + stickerOf(bad === "a" ? it.a : it.b) + " 本身，不应写入串中——缓冲块固定，无需录入";
+    else if(it.k === "unused") msg = "编码 " + esc(bad === "a" ? it.a : it.b) + stickerOf(bad === "a" ? it.a : it.b) + " 不参与任何三循环，属缓冲块的另外贴纸";
+    else if(it.k === "dup")    msg = "两个编码相同，无法构成三循环";
+    else                       msg = "BH 表未收录该三循环";
+    var mark = function(ch, side){ return '<b' + (bad === side || bad === "both" ? ' class="bx"' : '') + '>' + esc(ch) + '</b>'; };
+    var bc = mark(it.a, "a") + (it.b ? mark(it.b, "b") : "");
+    return '<div class="rcard rbad"><div class="rc-head"><div class="rc-top">'
+      + '<span class="rc-idx">' + idx + '</span><span class="rc-code">' + bc + '</span></div>'
+      + '<div class="rmsg">' + msg + '</div></div></div>';
+  }
+
+  var c = it.c, a = c.algs[0];
+  var code = '<i class="bf">(' + esc(bufCh) + ')</i><b>' + esc(it.a) + '</b><b>' + esc(it.b) + '</b>';
+  return '<div class="rcard' + (open ? ' open' : '') + '" data-i="' + idx + '"><button class="rc-head" aria-expanded="' + (open ? 'true' : 'false') + '">'
+    + '<div class="rc-top"><span class="rc-idx">' + idx + '</span><span class="rc-code">' + code + '</span>'
+    + '<span class="badge ' + FAM[famOf(a.c)].tag + '">' + esc(a.c) + (c.algs.length>1 ? ' +' + (c.algs.length-1) : '') + '</span></div>'
+    + '<div class="rc-alg">' + esc(a.a) + '</div></button>'
+    + '<div class="rc-body"' + (open ? '' : ' hidden') + '>' + cardHTML(c, true) + '</div></div>';
+}
+
+function renderRecord(){
+  var el = $("#reclist");
+  /* 编码方案或模式变化后，索引含义会变，渲染前一律重新解析 */
+  var p = S.recParsed = parseRecord(S.rec, S.mode);
+  $("#btnClearRec").hidden = !S.rec;
+
+  if(!S.rec){
+    el.innerHTML = '<div class="empty">输入完整编码串，按两两一组自动配对并匹配公式'
+      + '<br><span style="font-size:12px">例：<b>AL CD</b> 为一组循环（2 个三循环）；<b>AL CD| XK</b> 中 <b>|</b> 表示新循环开始</span></div>';
+    $("#recCount").innerHTML = "";
+    $("#recHint").textContent = "";
+    return;
+  }
+  if(!p || !p.total){
+    el.innerHTML = '<div class="empty">没有解析出有效编码</div>';
+    $("#recCount").innerHTML = "";
+    $("#recHint").textContent = "";
+    return;
+  }
+
+  var h = "", idx = 0;
+  p.groups.forEach(function(g, gi){
+    if(p.hasSep) h += '<div class="rghead">循环 ' + (gi+1) + ' · ' + g.pairs.length + ' 个三循环</div>';
+    g.pairs.forEach(function(it){ idx++; h += recCardHTML(it, idx, !!S.recOpen[idx]); });
+  });
+  el.innerHTML = h;
+
+  var cap = S.mode === "corner" ? 8 : 12;
+  $("#recCount").innerHTML = '<b>' + p.ok + '</b> / ' + p.total + ' 个三循环已匹配'
+    + (p.hasSep ? ' · ' + p.groups.filter(function(g){ return g.pairs.length; }).length + ' 组循环' : '');
+  $("#recHint").textContent = p.letters > cap
+    ? '长度 ' + p.letters + ' 超出参考上限 ' + cap + '，请检查是否重复录入'
+    : (p.bad ? p.bad + ' 处需修正' : '');
 }
 
 /* ---------- render: list ---------- */
@@ -624,6 +792,7 @@ function repaint(focus){
 }
 function update(struct, focus){
   if(struct){ renderPad(); renderChips(); }
+  if(S.view === "record"){ renderRecord(); return; }
   $("#btnClear").hidden = !S.q;
   repaint(focus);
 }
@@ -641,11 +810,52 @@ qEl.addEventListener("compositionend", function(){ composing = false; syncQuery(
 qEl.addEventListener("input", function(e){ if(composing || e.isComposing) return; syncQuery(); });
 qEl.addEventListener("keydown", function(e){ if(e.key==="Escape"){ qEl.value=""; S.q=""; update(false,false); qEl.blur(); } });
 
+var qrEl = $("#qr"), recComposing = false;
+function syncRecord(){
+  var v = String(qrEl.value).replace(/[\n\r]+/g, " ").slice(0, 48);
+  if(v !== qrEl.value) qrEl.value = v;
+  S.rec = v;
+  S.recOpen = {};
+  S.recParsed = parseRecord(v, S.mode);
+  renderRecord();
+}
+qrEl.addEventListener("compositionstart", function(){ recComposing = true; });
+qrEl.addEventListener("compositionend", function(){ recComposing = false; syncRecord(); });
+qrEl.addEventListener("input", function(e){ if(recComposing || e.isComposing) return; syncRecord(); });
+qrEl.addEventListener("keydown", function(e){ if(e.key==="Escape"){ qrEl.value=""; syncRecord(); qrEl.blur(); } });
+$("#btnClearRec").addEventListener("click", function(){ qrEl.value = ""; syncRecord(); qrEl.focus(); });
+
+/* 视图切换 */
+function setView(v){
+  S.view = v;
+  [].forEach.call($("#viewseg").querySelectorAll("button"), function(b){ b.classList.toggle("on", b.dataset.view === v); });
+  $("#fieldSingle").hidden = v !== "single";
+  $("#fieldRec").hidden = v !== "record";
+  $("#chips").hidden = v !== "single";
+  $("#listhead").hidden = v !== "single";
+  $("#list").hidden = v !== "single";
+  $("#recblock").hidden = v !== "record";
+  $(".main").classList.toggle("rec", v === "record");
+  if(v === "record"){
+    $("#more").hidden = true;
+    $("#detail").innerHTML = ""; $("#detail").hidden = true; $("#detailcol").hidden = true;
+    renderRecord();
+  } else {
+    update(false, false);
+  }
+}
+$("#viewseg").addEventListener("click", function(e){
+  var b = e.target.closest("button[data-view]"); if(!b) return;
+  if(b.dataset.view === S.view) return;
+  setView(b.dataset.view);
+});
+
 $("#seg").addEventListener("click", function(e){
   var b = e.target.closest("button[data-mode]"); if(!b) return;
   if(b.dataset.mode===S.mode) return;
   S.mode = b.dataset.mode; set("bh3.mode", S.mode);
   S.q = ""; qEl.value = ""; S.fam = "all";
+  S.rec = ""; qrEl.value = ""; S.recParsed = null;
   [].forEach.call(this.querySelectorAll("button"), function(x){ x.classList.toggle("on", x===b); });
   update(true, false);
 });
@@ -658,6 +868,11 @@ $("#chips").addEventListener("click", function(e){
 
 $("#pad").addEventListener("click", function(e){
   var b = e.target.closest("button[data-ch]"); if(!b) return;
+  if(S.view === "record"){
+    if(Array.from(S.rec).length >= 48) return;
+    qrEl.value = S.rec + b.dataset.ch; syncRecord();
+    return;
+  }
   if(S.q.length>=3) S.q = "";
   S.q += b.dataset.ch;
   qEl.value = S.q;
@@ -688,6 +903,31 @@ $("#list").addEventListener("click", function(e){
 });
 
 $("#more").addEventListener("click", function(){ S.shown += S.isCards ? 6 : 80; renderList(queryInfo(), false); });
+
+$("#reclist").addEventListener("click", function(e){
+  var act = e.target.closest("[data-act]");
+  if(act){
+    if(act.dataset.act === "copy"){
+      var box = act.closest(".rcard"), t = box && box.querySelector(".algtext");
+      if(t) copy(t.textContent.trim());
+    }
+    return;
+  }
+  var at = e.target.closest(".algtext");
+  if(at){
+    if(at.classList.contains("masked")){ at.classList.remove("masked"); return; }
+    copy(at.textContent.trim()); return;
+  }
+  var head = e.target.closest(".rc-head");
+  if(!head) return;
+  var card = head.parentNode, body = card.querySelector(".rc-body");
+  if(!body) return;
+  var open = card.classList.toggle("open");
+  body.hidden = !open;
+  head.setAttribute("aria-expanded", open ? "true" : "false");
+  var key = card.getAttribute("data-i");
+  if(open) S.recOpen[key] = 1; else delete S.recOpen[key];
+});
 
 $("#detail").addEventListener("click", function(e){
   var act = e.target.closest("[data-act]");
@@ -785,7 +1025,8 @@ $("#btnReset").addEventListener("click", function(){
   rebuild(); drawGrid(); update(true,false);
 });
 $("#swHide").addEventListener("change", function(){
-  S.hidden = this.checked; set("bh3.hide", S.hidden?"1":"0"); renderDetail(queryInfo(), false);
+  S.hidden = this.checked; set("bh3.hide", S.hidden?"1":"0");
+  if(S.view === "record") renderRecord(); else renderDetail(queryInfo(), false);
 });
 
 /* ---------- legend ---------- */
