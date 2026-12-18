@@ -1,7 +1,7 @@
 /* BH 3-Style 公式手册 — Service Worker
  * 版本号由构建脚本按 index.html 内容哈希自动写入，内容变化即换缓存。
  */
-const VERSION = 'caf933a5';
+const VERSION = 'a28ae1dc';
 const CACHE = 'bh3-' + VERSION;
 const ASSETS = [
   './',

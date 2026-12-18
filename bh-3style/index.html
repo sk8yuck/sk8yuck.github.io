@@ -167,6 +167,11 @@ h1 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:
 #qr{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);
   font-family:var(--mono);font-size:16px;font-weight:650;letter-spacing:.12em;padding:0}
 #qr::placeholder{font-family:var(--sans);font-size:13px;font-weight:400;letter-spacing:0;color:var(--muted)}
+#fieldScr{margin-top:8px;height:46px}
+#scr{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);
+  font-family:var(--mono);font-size:13.5px;letter-spacing:.02em;padding:0}
+#scr::placeholder{font-family:var(--sans);font-size:12.5px;letter-spacing:0;color:var(--muted)}
+.fbtn.txt{width:auto;padding:0 10px;font-size:12px;font-weight:650;color:var(--accent);letter-spacing:0;white-space:nowrap;display:inline-flex;align-items:center}
 .reclist{display:flex;flex-direction:column;gap:8px}
 .rghead{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--muted);padding:8px 2px 2px;letter-spacing:.03em}
 .rghead::before{content:"";width:3px;height:11px;border-radius:2px;background:var(--accent);opacity:.75;flex:0 0 auto}
@@ -289,6 +294,25 @@ h1 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:
 .cp i{width:12px;height:12px;border-radius:50%;border:1px solid rgba(128,128,128,.45)}
 .cp b{color:var(--text);font-family:var(--mono);font-size:11px}
 
+/* ---------- record optimization ---------- */
+.recopt{display:flex;flex-direction:column;gap:7px;margin:0 0 2px}
+.recopt:empty{display:none}
+.optcard{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:10px 12px;font-size:12px;color:var(--muted);line-height:1.65}
+.optcard b{color:var(--text)}
+.optcard.alert{border-color:var(--accent);background:var(--accent-soft)}
+.opt-title{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--text);margin-bottom:2px}
+.odot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:0 0 auto}
+.optline{padding:1px 0;word-break:break-word}
+.optline code,.optseq{font-family:var(--mono);font-weight:700;color:var(--text);letter-spacing:.03em}
+.optline code{background:var(--code-bg);border-radius:5px;padding:1px 5px;margin:0 1px}
+.optsols{margin-top:6px;display:flex;flex-direction:column;gap:5px}
+.optsol{display:flex;align-items:center;gap:8px;background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.optsol .optseq{flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.optmeta{font-size:11px;color:var(--muted);white-space:nowrap}
+.optuse{flex:0 0 auto;border:1px solid var(--accent);background:var(--panel);color:var(--accent);font-size:11.5px;font-weight:650;padding:4px 9px;border-radius:8px}
+.optuse:active{background:var(--accent-soft)}
+.optmore{align-self:flex-start;border:0;background:transparent;color:var(--accent);font-size:11.5px;font-weight:650;padding:3px 0 0}
+
 /* ---------- toast ---------- */
 .toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translate(-50%,10px);background:#101828;color:#fff;
   font-size:12.5px;padding:9px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:.22s;z-index:80;box-shadow:0 6px 20px rgba(0,0,0,.25)}
@@ -327,6 +351,10 @@ h1 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:
       <input id="qr" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="输入完整编码串，如 AL CD| XK" enterkeyhint="done">
       <button class="fbtn" id="btnClearRec" hidden aria-label="清空">✕</button>
     </div>
+    <div class="field" id="fieldScr" hidden>
+      <input id="scr" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="粘贴打乱公式，由打乱求最优编码（如 F2 R U' F2…）" enterkeyhint="done">
+      <button class="fbtn txt" id="btnScr" title="解析打乱并搜索最短编码">解析打乱</button>
+    </div>
   </header>
 
   <main class="main">
@@ -345,6 +373,8 @@ h1 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:
       <button class="more" id="more" hidden></button>
       <div id="recblock" hidden>
         <div class="listhead"><span id="recCount"></span><span id="recHint"></span></div>
+        <div class="recopt" id="scrOpt"></div>
+        <div class="recopt" id="recOpt"></div>
         <div class="reclist" id="reclist"></div>
       </div>
     </div>
@@ -473,6 +503,12 @@ var S = {
   rec: "",
   recParsed: null,
   recOpen: {},
+  optRes: null,
+  optMore: false,
+  scr: "",
+  scrRes: null,
+  scrBusy: false,
+  scrMore: false,
   fam: "all",
   hidden: get("bh3.hide","0")==="1",
   padOpen: get("bh3.pad", (window.innerWidth<760?"1":"0"))==="1",
@@ -772,6 +808,547 @@ function parseRecord(str, mode){
   return {groups:groups, hasSep:segs.length>1, total:total, ok:ok, bad:bad, letters:letters};
 }
 
+/* ---------- record optimization ----------
+ * 1) 局部提示：重复贴纸；相邻两组若落在同一对块上 → 乘积仍是表中一条三循环，可直接合并
+ * 2) 全局最短：整串乘积作为贴纸置换，378/440 条公式为生成元做双向（中间相遇）搜索，
+ *    可判定等价的最少组数（≤4 组时给出全部写法并按步数排序）
+ */
+var FN = {U:[0,1,0],D:[0,-1,0],F:[0,0,1],B:[0,0,-1],R:[1,0,0],L:[-1,0,0]};
+var NIDX = (function(){ var o = {}, k = 0; for(var f in FN){ o[FN[f].join(",")] = k++; } return o; })();
+var STK_IDENT = (function(){ var a = []; for(var i=0;i<24;i++) a.push(String.fromCharCode(i)); return a.join(""); })();
+function rotV(v, axis, s){
+  var x = v[0], y = v[1], z = v[2];
+  if(axis === "x") return s === -1 ? [x, z, -y] : [x, -z, y];
+  if(axis === "y") return s === -1 ? [-z, y, x] : [z, y, -x];
+  return s === -1 ? [y, -x, z] : [-y, x, z];
+}
+function keyOf(p, n){
+  return ((p[0] + 1) * 100 + (p[1] + 1) * 10 + (p[2] + 1)) * 8 + NIDX[n.join(",")];
+}
+function moveSpec(base){
+  var b = base.charAt(0).toUpperCase();
+  var wide = base.charAt(0) !== b || base.length > 1;
+  var axis, sgn, fn;
+  if(b === "U"){ axis = "y"; sgn = -1; fn = function(p){ return p[1] === 1; }; }
+  else if(b === "D"){ axis = "y"; sgn = 1; fn = function(p){ return p[1] === -1; }; }
+  else if(b === "R"){ axis = "x"; sgn = -1; fn = function(p){ return p[0] === 1; }; }
+  else if(b === "L"){ axis = "x"; sgn = 1; fn = function(p){ return p[0] === -1; }; }
+  else if(b === "F"){ axis = "z"; sgn = -1; fn = function(p){ return p[2] === 1; }; }
+  else if(b === "B"){ axis = "z"; sgn = 1; fn = function(p){ return p[2] === -1; }; }
+  else if(b === "M"){ axis = "x"; sgn = 1; fn = function(p){ return p[0] === 0; }; }
+  else if(b === "E"){ axis = "y"; sgn = 1; fn = function(p){ return p[1] === 0; }; }
+  else { axis = "z"; sgn = -1; fn = function(p){ return p[2] === 0; }; }   /* S */
+  if(wide && b !== "M" && b !== "E" && b !== "S"){
+    var mid = (b === "U" || b === "D") ? function(p){ return p[1] === 0; }
+            : (b === "R" || b === "L") ? function(p){ return p[0] === 0; }
+            : function(p){ return p[2] === 0; };
+    var f0 = fn;
+    fn = function(p){ return f0(p) || mid(p); };
+  }
+  return {fn:fn, axis:axis, sgn:sgn};
+}
+/* 返回状态串：slot -> sticker（与验证脚本 inv_list 同向） */
+function genStateFromAlg(alg, stk){
+  var n = stk.length, pos = [], nor = [], slot = {}, i, k;
+  for(i=0;i<n;i++){
+    var s = stk[i];
+    var x = s.indexOf("R") >= 0 ? 1 : (s.indexOf("L") >= 0 ? -1 : 0);
+    var y = s.indexOf("U") >= 0 ? 1 : (s.indexOf("D") >= 0 ? -1 : 0);
+    var z = s.indexOf("F") >= 0 ? 1 : (s.indexOf("B") >= 0 ? -1 : 0);
+    pos.push([x,y,z]);
+    nor.push(FN[s.charAt(0)].slice());
+    slot[keyOf([x,y,z], FN[s.charAt(0)])] = i;
+  }
+  var re = /([URFDLBMES]w?|[urfdlbxyz])(['2]?)/g, m;
+  while((m = re.exec(alg))){
+    var base = m[1], suf = m[2], fn, axis, sgn;
+    if(base === "x" || base === "y" || base === "z"){ axis = base; sgn = -1; fn = function(){ return true; }; }
+    else { var sp = moveSpec(base); fn = sp.fn; axis = sp.axis; sgn = sp.sgn; }
+    var sg = suf === "'" ? -sgn : sgn, reps = suf === "2" ? 2 : 1;
+    for(k=0;k<reps;k++){
+      for(i=0;i<n;i++){
+        if(fn(pos[i])){ pos[i] = rotV(pos[i], axis, sg); nor[i] = rotV(nor[i], axis, sg); }
+      }
+    }
+  }
+  var inv = new Array(n);
+  for(i=0;i<n;i++){
+    var d = slot[keyOf(pos[i], nor[i])];
+    inv[d] = String.fromCharCode(i);
+  }
+  return inv.join("");
+}
+function compS(a, b){ var o = []; for(var i=0;i<24;i++) o.push(a.charAt(b.charCodeAt(i))); return o.join(""); }
+function invS(a){ var o = new Array(24); for(var i=0;i<24;i++) o[a.charCodeAt(i)] = String.fromCharCode(i); return o.join(""); }
+
+var OPT = {corner:null, edge:null};
+function ensureBase(mode){
+  if(OPT[mode]) return OPT[mode];
+  var m = M[mode], stk = m.stk, gens = [], gmap = new Map();
+  m.cases.forEach(function(c){
+    var s = genStateFromAlg(c.algs[0].a, stk);
+    var gi = gmap.get(s);
+    if(gi === undefined){
+      gi = gens.length;
+      gens.push({s:s, c:c, n:c.algs[0].n});
+      gmap.set(s, gi);
+    }
+    c._gi = gi;
+  });
+  return (OPT[mode] = {gens:gens, gmap:gmap, D2:null});
+}
+function decodeCode(o, code){
+  var N = o.gens.length;
+  if(code < 0) return [];
+  if(code < N) return [code];
+  var r = code - N;
+  return [Math.floor(r / N), r % N];
+}
+function ensureD2(mode){
+  var o = ensureBase(mode);
+  if(o.D2) return o;
+  var gens = o.gens, N = gens.length, D2 = new Map(), i, j;
+  D2.set(STK_IDENT, -1);
+  for(i=0;i<N;i++) if(!D2.has(gens[i].s)) D2.set(gens[i].s, i);
+  for(i=0;i<N;i++){
+    for(j=0;j<N;j++){
+      var st = compS(gens[i].s, gens[j].s);
+      var old = D2.get(st), code = N + i * N + j;
+      if(old === undefined) D2.set(st, code);
+      else if(old >= N){
+        var oi = Math.floor((old - N) / N), oj = (old - N) % N;
+        if(gens[i].n + gens[j].n < gens[oi].n + gens[oj].n) D2.set(st, code);
+      }
+    }
+  }
+  o.D2 = D2;
+  return o;
+}
+/* 返回 {d: 最少组数(<=4) 或 null, sols: [[genIdx,...], ...]} */
+function optSearch(mode, T){
+  var o = ensureD2(mode), gens = o.gens, gmap = o.gmap, D2 = o.D2, N = gens.length;
+  if(T === STK_IDENT) return {d:0, sols:[]};
+  if(gmap.has(T)) return {d:1, sols:[[gmap.get(T)]]};
+  var c0 = D2.get(T);
+  if(c0 !== undefined){
+    var s0 = decodeCode(o, c0);
+    if(s0.length === 2) return {d:2, sols:[s0]};
+  }
+  var sols = [], i, code, tail;
+  for(i=0;i<N;i++){
+    code = D2.get(compS(invS(gens[i].s), T));
+    if(code === undefined) continue;
+    tail = decodeCode(o, code);
+    if(tail.length === 2) sols.push([i, tail[0], tail[1]]);
+  }
+  if(sols.length) return {d:3, sols:sols};
+  var sols4 = [];
+  D2.forEach(function(codeA, stateA){
+    if(codeA < N) return;
+    var ah = decodeCode(o, codeA);
+    var codeB = D2.get(compS(invS(stateA), T));
+    if(codeB === undefined || codeB < N) return;
+    var bh = decodeCode(o, codeB);
+    sols4.push([ah[0], ah[1], bh[0], bh[1]]);
+  });
+  if(sols4.length) return {d:4, sols:sols4};
+  return {d:null, sols:[]};
+}
+
+/* 实时局部提示 */
+function optHints(p){
+  var o = ensureBase(S.mode), gens = o.gens, gmap = o.gmap, out = [];
+  var cnt = {}, order = [];
+  p.groups.forEach(function(g){
+    g.pairs.forEach(function(it){
+      if(it.k !== "ok") return;
+      [it.a, it.b].forEach(function(ch){
+        if(cnt[ch] === undefined){ cnt[ch] = 0; order.push(ch); }
+        cnt[ch]++;
+      });
+    });
+  });
+  var reps = [];
+  order.forEach(function(ch){ if(cnt[ch] > 1) reps.push("<code>" + esc(ch) + "</code> ×" + cnt[ch]); });
+  if(reps.length) out.push("重复贴纸：" + reps.join("、") + "——同一编码出现多次，常见于展开书写的扭转对，整串可能有更短写法");
+
+  var flat = [];
+  p.groups.forEach(function(g){ g.pairs.forEach(function(it){ flat.push(it); }); });
+  for(var i=0;i+1<flat.length;i++){
+    var a = flat[i], b = flat[i+1];
+    if(a.k !== "ok" || b.k !== "ok") continue;
+    var gi = gmap.get(compS(gens[a.c._gi].s, gens[b.c._gi].s));
+    if(gi === undefined) continue;
+    out.push("第 " + (i+1) + "、" + (i+2) + " 组（<code>" + esc(a.a + a.b) + "</code>、<code>" + esc(b.a + b.b)
+      + "</code>）落在同一对块上，可合并为 <code>" + esc(gens[gi].c._k) + "</code>（少 1 组 / 2 码）");
+  }
+  return out;
+}
+
+function solsHTML(o, res){
+  var arr = res.sols, lim = S.optMore ? arr.length : Math.min(arr.length, 4);
+  var h = '<div class="optsols">';
+  for(var k=0;k<lim;k++){
+    var seq = arr[k].seq, names = [];
+    for(var t=0;t<seq.length;t++) names.push(o.gens[seq[t]].c._k);
+    var txt = names.join(" ");
+    h += '<div class="optsol"><span class="optseq">' + esc(txt) + '</span>'
+      + '<span class="optmeta">' + seq.length + ' 组 · ' + arr[k].htm + ' 步</span>'
+      + '<button class="optuse" data-act="use" data-seq="' + esc(txt) + '">替换</button></div>';
+  }
+  h += '</div>';
+  if(arr.length > 4) h += '<button class="optmore" data-act="more">' + (S.optMore ? "收起" : "显示全部 " + arr.length + " 个写法") + '</button>';
+  return h;
+}
+
+function renderOpt(){
+  var box = $("#recOpt"); if(!box) return;
+  var p = S.recParsed;
+  if(!S.rec || !p || !p.total){ box.innerHTML = ""; return; }
+  var hints = optHints(p), html = "", i;
+  if(hints.length){
+    html += '<div class="optcard alert"><div class="opt-title"><i class="odot"></i>编码优化提示</div>';
+    for(i=0;i<hints.length;i++) html += '<div class="optline">' + hints[i] + '</div>';
+    html += '</div>';
+  }
+  var res = S.optRes;
+  if(res && res.rec === S.rec && res.mode === S.mode && res.scheme === S.scheme[S.mode]){
+    var o = ensureBase(S.mode), cur = res.cur;
+    if(res.d === 0){
+      html += '<div class="optcard alert"><div class="opt-title"><i class="odot"></i>整串总效果为恒等置换</div>'
+        + '<div class="optline">各组公式相互抵消，理论上可直接清空编码。</div></div>';
+    } else if(res.d !== null && res.d < cur){
+      html += '<div class="optcard alert"><div class="opt-title"><i class="odot"></i>可缩短：最短 ' + res.d + ' 组（' + (2 * res.d) + ' 码）</div>'
+        + '<div class="optline">当前 ' + cur + ' 组 / ' + res.letters + ' 码，共 ' + res.sols.length + ' 个等价写法（按步数排序），点「替换」直接写入：</div>'
+        + solsHTML(o, res) + '</div>';
+    } else if(res.d === cur){
+      html += '<div class="optcard"><div class="opt-title">已是当前最少组数：' + cur + ' 组 / ' + res.letters + ' 码</div>';
+      if(res.sols.length > 1){
+        html += '<div class="optline">另有 ' + res.sols.length + ' 个等价写法（步数最少者排前）：</div>' + solsHTML(o, res);
+      }
+      html += '</div>';
+    } else {
+      html += '<div class="optcard"><div class="opt-title">未检出更短写法</div>'
+        + '<div class="optline">当前 ' + cur + ' 组 / ' + res.letters + ' 码；已对比全部 ≤4 组的等价写法，未找到更短方案。</div></div>';
+    }
+  }
+  box.innerHTML = html;
+}
+
+var optTimer = null;
+function scheduleOpt(){
+  if(optTimer) clearTimeout(optTimer);
+  optTimer = setTimeout(function(){ optTimer = null; runOpt(); }, 150);
+}
+function runOpt(){
+  if(S.view !== "record" || !S.rec){ S.optRes = null; renderOpt(); return; }
+  var p = parseRecord(S.rec, S.mode);
+  if(!p || !p.total || p.bad > 0 || !p.ok){ S.optRes = null; renderOpt(); return; }
+  var o = ensureD2(S.mode), T = STK_IDENT;
+  p.groups.forEach(function(g){
+    g.pairs.forEach(function(it){ if(it.k === "ok") T = compS(T, o.gens[it.c._gi].s); });
+  });
+  var r = optSearchFull(S.mode, T), seen = {}, sols = [];
+  (r.sols || []).forEach(function(seq){
+    var key = seq.join(",");
+    if(seen[key]) return;
+    seen[key] = 1;
+    var htm = 0;
+    seq.forEach(function(ix){ htm += o.gens[ix].n; });
+    sols.push({seq:seq, htm:htm, key:key});
+  });
+  sols.sort(function(a, b){ return a.htm - b.htm || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0); });
+  S.optRes = {rec:S.rec, mode:S.mode, scheme:S.scheme[S.mode], cur:p.ok, letters:p.letters, d:r.d, sols:sols};
+  renderOpt();
+}
+
+/* ---------- scramble -> state -> optimal memo ---------- */
+var PDISP = {
+  corner: {BRU:"URB", BLU:"UBL", FRU:"UFR", FLU:"UFL", DFR:"DFR", DFL:"DFL", BDR:"DBR", BDL:"DBL"},
+  edge: {RU:"UR", FU:"UF", LU:"UL", BU:"UB", DR:"DR", DF:"DF", DL:"DL", BD:"DB", FR:"FR", FL:"FL", BL:"BL", BR:"BR"}
+};
+function pieceKeyOf(name){ return Array.from(name).sort().join(""); }
+function pieceDisp(key, mode){ return (PDISP[mode] && PDISP[mode][key]) || key; }
+
+function ensureQ(mode){
+  var o = ensureD2(mode);
+  if(o.Q) return o;
+  var stk = M[mode].stk, n = 0, pidx = {}, first = [], slotPiece = [], i;
+  for(i=0;i<24;i++){
+    var k = pieceKeyOf(stk[i]);
+    if(pidx[k] === undefined){ pidx[k] = n++; first.push(i); }
+    slotPiece.push(pidx[k]);
+  }
+  var POW = [], pw = 1;
+  for(i=0;i<n;i++){ POW.push(pw); pw *= 16; }
+  function qArr(state){
+    var iv = invS(state), out = new Array(n), p;
+    for(p=0;p<n;p++) out[p] = slotPiece[iv.charCodeAt(first[p])];
+    return out;
+  }
+  var cls = new Map(), list = [];
+  o.D2.forEach(function(code, state){
+    var q = qArr(state), num = 0, p;
+    for(p=0;p<n;p++) num += q[p] * POW[p];
+    var c = cls.get(num);
+    if(!c){
+      var qinv = new Array(n);
+      for(p=0;p<n;p++) qinv[q[p]] = p;
+      c = {qinv:qinv, list:[]};
+      cls.set(num, c); list.push(c);
+    }
+    c.list.push({s:state, inv:invS(state), code:code});
+  });
+  var groups = new Map(), glist = [];
+  for(i=0;i<o.gens.length;i++){
+    var g = o.gens[i];
+    if(!g.inv) g.inv = invS(g.s);
+    var qg = qArr(g.s), qi = new Array(n), p;
+    for(p=0;p<n;p++) qi[qg[p]] = p;
+    var qn = 0;
+    for(p=0;p<n;p++) qn += qi[p] * POW[p];
+    var grp = groups.get(qn);
+    if(!grp){ grp = {qxi:qi, idxs:[]}; groups.set(qn, grp); glist.push(grp); }
+    grp.idxs.push(i);
+  }
+  o.Q = {n:n, POW:POW, qArr:qArr, cls:cls, list:list, glist:glist};
+  return o;
+}
+/* 5 组解：按块置换分桶做中间相遇（T = A·x·B，A,B∈D2） */
+function search5(mode, T){
+  var o = ensureQ(mode), q = o.Q, n = q.n, POW = q.POW;
+  var qT = q.qArr(T), sols = [], gi, ci, p;
+  for(gi=0; gi<q.glist.length; gi++){
+    var grp = q.glist[gi], qxi = grp.qxi;
+    for(ci=0; ci<q.list.length; ci++){
+      var cl = q.list[ci], qai = cl.qinv, num = 0;
+      for(p=0;p<n;p++) num += qT[qai[qxi[p]]] * POW[p];
+      var clsB = q.cls.get(num);
+      if(!clsB) continue;
+      for(var xi=0; xi<grp.idxs.length; xi++){
+        var x = grp.idxs[xi], invx = o.gens[x].inv;
+        for(var ai=0; ai<cl.list.length; ai++){
+          var A = cl.list[ai];
+          var B = compS(invx, compS(A.inv, T));
+          var codeB = o.D2.get(B);
+          if(codeB === undefined) continue;
+          sols.push(decodeCode(o, A.code).concat([x]).concat(decodeCode(o, codeB)));
+        }
+      }
+    }
+  }
+  return sols;
+}
+function optSearchFull(mode, T){
+  var r = optSearch(mode, T);
+  if(r.d === null){
+    var five = search5(mode, T);
+    if(five.length) return {d:5, sols:five};
+  }
+  return r;
+}
+
+function pieceParity(mode, T){
+  var stk = M[mode].stk, n = 0, pidx = {}, first = [], i;
+  for(i=0;i<24;i++){
+    var k = pieceKeyOf(stk[i]);
+    if(pidx[k] === undefined){ pidx[k] = n++; first.push(i); }
+  }
+  var pp = [], p, j, inv = 0;
+  for(p=0;p<n;p++) pp.push(pidx[pieceKeyOf(stk[T.charCodeAt(first[p])])]);
+  for(i=0;i<n;i++) for(j=i+1;j<n;j++) if(pp[i] > pp[j]) inv++;
+  return {odd: inv % 2 === 1};
+}
+
+function validateScramble(raw){
+  var s = String(raw || "").replace(/[\s,，;；()（）]+/g, "");
+  if(!s) return {err:"请输入打乱公式"};
+  var re = /([URFDLBMES]w?|[urfdlbxyz])(['2]?)/g, m, used = 0;
+  while((m = re.exec(s))){
+    if(m.index !== used) return {err:"无法识别的记号：" + s.slice(used, m.index + 1)};
+    used = re.lastIndex;
+  }
+  if(used !== s.length) return {err:"无法识别的记号：" + s.slice(used)};
+  return {err:null, tok:s};
+}
+
+function scrambleSummary(mode, T){
+  var m = M[mode], stk = m.stk, n = 0, pidx = {}, pkeys = [], pstk = [], first = [], i, p;
+  for(i=0;i<24;i++){
+    var k = pieceKeyOf(stk[i]);
+    if(pidx[k] === undefined){ pidx[k] = n++; pkeys.push(k); pstk.push([]); first.push(i); }
+    pstk[pidx[k]].push(i);
+  }
+  var pp = [];
+  for(p=0;p<n;p++) pp[p] = pidx[pieceKeyOf(stk[T.charCodeAt(first[p])])];
+  var bufP = pidx[pieceKeyOf(stk[m.buffer])], seen = {}, main = [], small = [];
+  for(p=0;p<n;p++){
+    if(seen[p]) continue;
+    var cyc = [], cur = p;
+    while(!seen[cur]){ seen[cur] = 1; cyc.push(cur); cur = pp[cur]; }
+    if(cyc.length <= 1) continue;
+    var names = cyc.map(function(x){ return pieceDisp(pkeys[x], mode); });
+    (cyc.indexOf(bufP) >= 0 ? main : small).push(names.join(" → "));
+  }
+  var lines = [], cycNames = {corner:"角块", edge:"棱块"};
+  var bufName = pieceDisp(pkeys[bufP], mode);
+  if(!main.length && !small.length) lines.push(cycNames[mode] + "块位置已归位");
+  main.forEach(function(s, k){ lines.push((k ? "其他含缓冲循环" : "主循环（含缓冲 " + bufName + "）") + "：" + s); });
+  small.forEach(function(s){ lines.push("小循环：" + s); });
+  if(mode === "corner"){
+    var tw = [], fixedTw = [];
+    for(p=0;p<n;p++){
+      var ud = -1;
+      pstk[p].forEach(function(id){ var c = stk[id].charAt(0); if(c === "U" || c === "D") ud = id; });
+      var dst = stk[T.charCodeAt(ud)].charAt(0);
+      if(dst !== "U" && dst !== "D"){
+        tw.push(pieceDisp(pkeys[p], mode));
+        if(pp[p] === p) fixedTw.push(pieceDisp(pkeys[p], mode));
+      }
+    }
+    if(tw.length) lines.push("带扭转角块 " + tw.length + " 个：" + tw.join("、") + (fixedTw.length ? "（" + fixedTw.join("、") + " 原位扭转）" : ""));
+  } else {
+    var fl = [];
+    for(p=0;p<n;p++){
+      var hasUD = pkeys[p].indexOf("U") >= 0 || pkeys[p].indexOf("D") >= 0, ref = -1;
+      pstk[p].forEach(function(id){
+        var c = stk[id].charAt(0);
+        if(hasUD ? (c === "U" || c === "D") : (c === "F" || c === "B")) ref = id;
+      });
+      var dName = stk[T.charCodeAt(ref)], dPos = pieceKeyOf(stk[T.charCodeAt(pstk[p][0])]);
+      var posUD = dPos.indexOf("U") >= 0 || dPos.indexOf("D") >= 0;
+      var ok = posUD ? (dName.charAt(0) === "U" || dName.charAt(0) === "D") : (dName.charAt(0) === "F" || dName.charAt(0) === "B");
+      if(!ok) fl.push(pieceDisp(pkeys[p], mode));
+    }
+    if(fl.length) lines.push("翻转棱 " + fl.length + " 个：" + fl.join("、") + (fl.length % 2 === 0 ? "（" + (fl.length / 2) + " 对）" : ""));
+  }
+  return {lines:lines};
+}
+
+function scrSolsHTML(o, r){
+  var arr = r.sols, lim = S.scrMore ? arr.length : Math.min(arr.length, 4), h = '<div class="optsols">';
+  for(var k=0;k<lim;k++){
+    var seq = arr[k].seq, names = [];
+    for(var t=0;t<seq.length;t++) names.push(o.gens[seq[t]].c._k);
+    var txt = names.join(" ");
+    h += '<div class="optsol"><span class="optseq">' + esc(txt) + '</span>'
+      + '<span class="optmeta">' + seq.length + ' 组 · ' + arr[k].htm + ' 步</span>'
+      + '<button class="optuse" data-act="scruse" data-seq="' + esc(txt) + '">填入</button></div>';
+  }
+  h += '</div>';
+  if(arr.length > 4) h += '<button class="optmore" data-act="scrall">' + (S.scrMore ? "收起" : "显示全部 " + arr.length + " 个写法") + '</button>';
+  return h;
+}
+
+function memoCompare(r){
+  var p = S.recParsed;
+  if(!p || !p.total || !S.rec) return "";
+  if(r.parity) return "该打乱为奇置换（含奇偶校验），仅靠三循环编码串无法单独解它。";
+  if(p.bad > 0 || !p.ok) return "你的编码有 " + p.bad + " 处未匹配，尚未构成合法编码串。";
+  var o = ensureBase(S.mode), T = STK_IDENT, steps = 0;
+  p.groups.forEach(function(g){
+    g.pairs.forEach(function(it){
+      if(it.k === "ok"){ T = compS(T, o.gens[it.c._gi].s); steps += o.gens[it.c._gi].n; }
+    });
+  });
+  var yours = "你的编码 " + p.ok + " 组 / " + p.letters + " 码 · " + steps + " 步";
+  if(T !== r.T) return yours + " 与这串打乱的总效果不一致，不能解它。";
+  if(r.d === null) return "你的编码可解此打乱 ✓ —— " + yours + "（未找到 ≤5 组的更短写法）";
+  if(p.ok > r.d){
+    var optHtm = r.sols.length ? r.sols[0].htm : 0;
+    return "你的编码可解此打乱 ✓ —— " + yours + "；最短 " + r.d + " 组 / " + (2 * r.d) + " 码"
+      + (optHtm ? " · " + optHtm + " 步" : "") + "，多 " + (p.ok - r.d) + " 组"
+      + (optHtm && steps > optHtm ? "、" + (steps - optHtm) + " 步" : "");
+  }
+  var same = r.sols.length && r.sols[0].htm === steps;
+  return "你的编码可解此打乱 ✓ —— " + yours + "；已是当前最短（" + r.d + " 组）" + (same ? "，步数也最少" : "");
+}
+
+function renderScramble(){
+  var box = $("#scrOpt"); if(!box) return;
+  if(!S.scr){ box.innerHTML = ""; return; }
+  var r = S.scrRes, ok = r && r.text === S.scr && r.mode === S.mode, html = "";
+  if(!ok){
+    box.innerHTML = '<div class="optcard"><div class="opt-title">打乱解析 · ' + (S.mode === "corner" ? "角块" : "棱块")
+      + '</div><div class="optline">' + (S.scrBusy ? "计算中…" : "准备解析打乱…") + '</div></div>';
+    return;
+  }
+  if(r.err){
+    box.innerHTML = '<div class="optcard"><div class="opt-title">打乱解析</div><div class="optline">' + esc(r.err) + '</div></div>';
+    return;
+  }
+  html += '<div class="optcard alert"><div class="opt-title"><i class="odot"></i>打乱解析 · ' + (S.mode === "corner" ? "角块" : "棱块") + '</div>';
+  r.summary.lines.forEach(function(ln){ html += '<div class="optline">' + esc(ln) + '</div>'; });
+  var cmp = memoCompare(r);
+  if(cmp) html += '<div class="optline" style="margin-top:3px">' + esc(cmp) + '</div>';
+  html += '</div>';
+  if(r.parity){
+    html += '<div class="optcard alert"><div class="opt-title"><i class="odot"></i>奇偶校验：奇置换，三循环无法单独求解</div>'
+      + '<div class="optline">该打乱的角块/棱块置换为奇置换（含一次两块交换）。BH 三循环表只覆盖偶置换，需先用奇偶校验公式（如 T-perm / E-perm 等两两交换）处理，剩余部分再按三循环编码。</div></div>';
+  } else if(r.d === null){
+    html += '<div class="optcard"><div class="opt-title">未找到 ≤5 组的编码写法</div>'
+      + '<div class="optline">该打乱在当前表中需要更多三循环。</div></div>';
+  } else {
+    var o = ensureBase(S.mode);
+    if(r.d === 0){
+      html += '<div class="optcard"><div class="opt-title">打乱总效果为恒等</div><div class="optline">无需编码。</div></div>';
+    } else {
+      html += '<div class="optcard"><div class="opt-title">最短编码：' + r.d + ' 组（' + (2 * r.d) + ' 码）'
+        + (r.sols.length > 1 ? ' · ' + r.sols.length + ' 个写法' : '') + '</div>'
+        + '<div class="optline">按步数排序，点「填入」写入上方编码串，可继续修改做对比：</div>'
+        + scrSolsHTML(o, r) + '</div>';
+    }
+  }
+  box.innerHTML = html;
+}
+
+function runScrambleNow(){
+  S.scrBusy = false;
+  if(S.view !== "record" || !S.scr){ renderScramble(); return; }
+  var raw = S.scr, mode = S.mode, chk = validateScramble(raw);
+  if(chk.err){ S.scrRes = {text:raw, mode:mode, err:chk.err}; renderScramble(); return; }
+  var stk = M[mode].stk;
+  var T = invS(genStateFromAlg(chk.tok, stk));
+  var summary = scrambleSummary(mode, T);
+  if(pieceParity(mode, T).odd){
+    S.scrRes = {text:raw, mode:mode, T:T, summary:summary, parity:true, d:null, sols:[], err:null};
+    renderScramble();
+    return;
+  }
+  var r = optSearchFull(mode, T);
+  var o = ensureBase(mode), sols = [], seen = {};
+  (r.sols || []).forEach(function(seq){
+    var key = seq.join(",");
+    if(seen[key]) return;
+    seen[key] = 1;
+    var htm = 0;
+    seq.forEach(function(ix){ htm += o.gens[ix].n; });
+    sols.push({seq:seq, htm:htm, key:key});
+  });
+  sols.sort(function(a, b){ return a.htm - b.htm || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0); });
+  S.scrRes = {text:raw, mode:mode, T:T, summary:summary, d:r.d, sols:sols, err:null};
+  renderScramble();
+}
+
+var scrTimer = null;
+function scheduleScr(delay){
+  if(scrTimer) clearTimeout(scrTimer);
+  scrTimer = setTimeout(function(){
+    scrTimer = null;
+    if(S.view !== "record" || !S.scr) return;
+    S.scrBusy = true;
+    renderScramble();
+    setTimeout(runScrambleNow, 25);
+  }, delay == null ? 260 : delay);
+}
+function scrNeedsRun(){
+  return !!(S.scr && S.view === "record" && (!S.scrRes || S.scrRes.text !== S.scr || S.scrRes.mode !== S.mode));
+}
+function maybeScheduleScr(){
+  renderScramble();
+  if(scrNeedsRun() && !S.scrBusy && !scrTimer) scheduleScr();
+}
+
 function recCardHTML(it, idx, open){
   var m = M[S.mode], arr = S.arr[S.mode], bufCh = arr[m.buffer];
 
@@ -814,12 +1391,16 @@ function renderRecord(){
       + '<br><span style="font-size:12px">例：<b>AL CD</b> 为一组循环（2 个三循环）；<b>AL CD| XK</b> 中 <b>|</b> 表示新循环开始</span></div>';
     $("#recCount").innerHTML = "";
     $("#recHint").textContent = "";
+    renderOpt();
+    maybeScheduleScr();
     return;
   }
   if(!p || !p.total){
     el.innerHTML = '<div class="empty">没有解析出有效编码</div>';
     $("#recCount").innerHTML = "";
     $("#recHint").textContent = "";
+    renderOpt();
+    maybeScheduleScr();
     return;
   }
 
@@ -836,6 +1417,9 @@ function renderRecord(){
   $("#recHint").textContent = p.letters > cap
     ? '长度 ' + p.letters + ' 超出参考上限 ' + cap + '，请检查是否重复录入'
     : (p.bad ? p.bad + ' 处需修正' : '');
+  renderOpt();
+  maybeScheduleScr();
+  if(p.total && p.bad === 0 && p.ok) scheduleOpt();
 }
 
 /* ---------- render: list ---------- */
@@ -913,6 +1497,8 @@ function syncRecord(){
   if(v !== qrEl.value) qrEl.value = v;
   S.rec = v;
   S.recOpen = {};
+  S.optRes = null;
+  S.optMore = false;
   S.recParsed = parseRecord(v, S.mode);
   renderRecord();
 }
@@ -922,12 +1508,48 @@ qrEl.addEventListener("input", function(e){ if(recComposing || e.isComposing) re
 qrEl.addEventListener("keydown", function(e){ if(e.key==="Escape"){ qrEl.value=""; syncRecord(); qrEl.blur(); } });
 $("#btnClearRec").addEventListener("click", function(){ qrEl.value = ""; syncRecord(); qrEl.focus(); });
 
+var scrEl = $("#scr"), scrComp = false;
+function syncScramble(){
+  var v = String(scrEl.value).slice(0, 120);
+  if(v !== scrEl.value) scrEl.value = v;
+  S.scr = v;
+  S.scrRes = null;
+  S.scrBusy = false;
+  S.scrMore = false;
+  renderScramble();
+  if(v && S.view === "record") scheduleScr(300);
+}
+scrEl.addEventListener("compositionstart", function(){ scrComp = true; });
+scrEl.addEventListener("compositionend", function(){ scrComp = false; syncScramble(); });
+scrEl.addEventListener("input", function(e){ if(scrComp || e.isComposing) return; syncScramble(); });
+scrEl.addEventListener("keydown", function(e){
+  if(e.key === "Enter"){ syncScramble(); scheduleScr(30); scrEl.blur(); }
+  else if(e.key === "Escape"){ scrEl.value = ""; S.scr = ""; S.scrRes = null; S.scrBusy = false; renderScramble(); scrEl.blur(); }
+});
+$("#btnScr").addEventListener("click", function(){
+  S.scr = String(scrEl.value).slice(0, 120);
+  S.scrRes = null; S.scrBusy = false;
+  renderScramble();
+  scheduleScr(30);
+});
+$("#scrOpt").addEventListener("click", function(e){
+  var act = e.target.closest("[data-act]"); if(!act) return;
+  if(act.dataset.act === "scruse"){
+    var seq = act.dataset.seq;
+    S.rec = seq; qrEl.value = seq; syncRecord();
+    toast("已填入编码：" + seq);
+  } else if(act.dataset.act === "scrall"){
+    S.scrMore = !S.scrMore; renderScramble();
+  }
+});
+
 /* 视图切换 */
 function setView(v){
   S.view = v;
   [].forEach.call($("#viewseg").querySelectorAll("button"), function(b){ b.classList.toggle("on", b.dataset.view === v); });
   $("#fieldSingle").hidden = v !== "single";
   $("#fieldRec").hidden = v !== "record";
+  $("#fieldScr").hidden = v !== "record";
   $("#chips").hidden = v !== "single";
   $("#listhead").hidden = v !== "single";
   $("#list").hidden = v !== "single";
@@ -1000,6 +1622,19 @@ $("#list").addEventListener("click", function(e){
 });
 
 $("#more").addEventListener("click", function(){ S.shown += S.isCards ? 6 : 80; renderList(queryInfo(), false); });
+
+$("#recOpt").addEventListener("click", function(e){
+  var act = e.target.closest("[data-act]"); if(!act) return;
+  if(act.dataset.act === "use"){
+    var seq = act.dataset.seq;
+    S.rec = seq; qrEl.value = seq;
+    syncRecord();
+    toast("已替换为 " + seq.replace(/\s+/g, " "));
+  } else if(act.dataset.act === "more"){
+    S.optMore = !S.optMore;
+    renderOpt();
+  }
+});
 
 $("#reclist").addEventListener("click", function(e){
   var act = e.target.closest("[data-act]");
