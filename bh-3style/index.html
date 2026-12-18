@@ -277,6 +277,18 @@ h1 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:
 .about b{color:var(--text);font-weight:650}
 .legend{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
 
+/* ---------- color scheme ---------- */
+.colrow{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.colrow > span{font-size:12px;color:var(--muted);width:52px;flex:0 0 auto}
+.swatches{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;flex:1}
+.sw-btn{display:flex;flex-direction:column;align-items:center;gap:3px;border:1.5px solid var(--line);background:var(--code-bg);color:var(--text);font-size:11px;font-weight:600;padding:6px 2px;border-radius:9px;line-height:1}
+.sw-btn i{width:14px;height:14px;border-radius:50%;border:1px solid rgba(128,128,128,.45);flex:0 0 auto}
+.sw-btn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.colprev{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin-top:10px}
+.cp{display:flex;align-items:center;justify-content:center;gap:4px;font-size:11px;color:var(--muted);background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:4px 2px;white-space:nowrap}
+.cp i{width:12px;height:12px;border-radius:50%;border:1px solid rgba(128,128,128,.45)}
+.cp b{color:var(--text);font-family:var(--mono);font-size:11px}
+
 /* ---------- toast ---------- */
 .toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translate(-50%,10px);background:#101828;color:#fff;
   font-size:12.5px;padding:9px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:.22s;z-index:80;box-shadow:0 6px 20px rgba(0,0,0,.25)}
@@ -380,6 +392,15 @@ h1 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:
       </div>
 
       <div class="sec">
+        <h3>方块配色</h3>
+        <p>按你实际拿方块时的朝向，选顶面（U）与前面（F）的颜色。其余四面由标准配色自动推导：白黄、绿蓝、红橙相对，且右面由 U×F 确定。</p>
+        <div class="colrow"><span>U 顶面</span><div class="swatches" id="swU"></div></div>
+        <div class="colrow"><span>F 前面</span><div class="swatches" id="swF"></div></div>
+        <p class="warn" id="colWarn">U 与 F 不能是相对的两面，请重新选择。</p>
+        <div class="colprev" id="colPrev"></div>
+      </div>
+
+      <div class="sec">
         <h3>练习模式</h3>
         <label class="sw"><input type="checkbox" id="swHide"> 遮住公式，点按后再显示</label>
       </div>
@@ -457,7 +478,9 @@ var S = {
   padOpen: get("bh3.pad", (window.innerWidth<760?"1":"0"))==="1",
   shown: 60,
   scheme: {corner:get("bh3.sc",""), edge:get("bh3.se","")},
-  arr: {corner:[], edge:[]}
+  arr: {corner:[], edge:[]},
+  colU: get("bh3.cu","W"),
+  colF: get("bh3.cf","G")
 };
 if(S.mode!=="corner"&&S.mode!=="edge") S.mode="corner";
 ["corner","edge"].forEach(function(k){
@@ -470,6 +493,80 @@ function setScheme(mode, str){
   S.arr[mode] = Array.from(str);
   set(mode==="corner" ? "bh3.sc" : "bh3.se", str);
 }
+
+/* ---------- face colors ---------- */
+/* 标准配色：法向量 x=右 y=上 z=前；U×F 即右面 */
+var COLORS = [
+  {k:"W", name:"白", hex:"#f2f2f2", n:[0,1,0]},
+  {k:"Y", name:"黄", hex:"#ffd500", n:[0,-1,0]},
+  {k:"G", name:"绿", hex:"#009b48", n:[0,0,1]},
+  {k:"B", name:"蓝", hex:"#0046ad", n:[0,0,-1]},
+  {k:"R", name:"红", hex:"#b71234", n:[1,0,0]},
+  {k:"O", name:"橙", hex:"#ff5800", n:[-1,0,0]}
+];
+var COL_BY = {};
+COLORS.forEach(function(c){ COL_BY[c.k] = c; });
+
+function cross(a, b){
+  return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+}
+function colByNormal(v){
+  for(var i=0;i<COLORS.length;i++){
+    var n = COLORS[i].n;
+    if(n[0]===v[0] && n[1]===v[1] && n[2]===v[2]) return COLORS[i];
+  }
+  return null;
+}
+/* 由 U、F 两面颜色推导六面；相对两面返回 null */
+function deriveColors(cu, cf){
+  var a = COL_BY[cu], b = COL_BY[cf];
+  if(!a || !b) return null;
+  var r = cross(a.n, b.n);
+  if(r[0]===0 && r[1]===0 && r[2]===0) return null;
+  var R = colByNormal(r);
+  if(!R) return null;
+  return {
+    U:a, D:colByNormal([-a.n[0],-a.n[1],-a.n[2]]),
+    F:b, B:colByNormal([-b.n[0],-b.n[1],-b.n[2]]),
+    R:R, L:colByNormal([-r[0],-r[1],-r[2]])
+  };
+}
+/* 默认（白顶绿前）时清掉内联变量，沿用主题自带的浅/深适配色 */
+function applyColors(){
+  var root = document.documentElement, d = deriveColors(S.colU, S.colF);
+  if(!d) return;   /* 非法组合（两面相对）：保持上一次有效配色 */
+  var isDefault = S.colU === "W" && S.colF === "G";
+  ["U","D","F","B","R","L"].forEach(function(k){
+    if(isDefault) root.style.removeProperty("--f" + k);
+    else root.style.setProperty("--f" + k, d[k].hex);
+  });
+}
+function renderColorUI(){
+  ["U","F"].forEach(function(face){
+    var box = $("#sw" + face), cur = face === "U" ? S.colU : S.colF, h = "";
+    COLORS.forEach(function(c){
+      h += '<button type="button" class="sw-btn' + (c.k === cur ? ' on' : '') + '" data-k="' + c.k + '"><i style="background:' + c.hex + '"></i>' + c.name + '</button>';
+    });
+    box.innerHTML = h;
+  });
+  var d = deriveColors(S.colU, S.colF), warn = $("#colWarn"), prev = $("#colPrev");
+  if(!d){ warn.classList.add("show"); prev.innerHTML = ""; return; }
+  warn.classList.remove("show");
+  var h = "";
+  ["U","D","F","B","R","L"].forEach(function(k){
+    h += '<span class="cp"><i style="background:' + d[k].hex + '"></i><b>' + k + '</b>' + d[k].name + '</span>';
+  });
+  prev.innerHTML = h;
+}
+["swU","swF"].forEach(function(id){
+  $("#" + id).addEventListener("click", function(e){
+    var b = e.target.closest(".sw-btn"); if(!b) return;
+    var k = b.dataset.k;
+    if(id === "swU"){ if(S.colU === k) return; S.colU = k; set("bh3.cu", k); }
+    else { if(S.colF === k) return; S.colF = k; set("bh3.cf", k); }
+    applyColors(); renderColorUI();
+  });
+});
 
 /* ---------- model ---------- */
 function buildModel(mode){
@@ -969,6 +1066,7 @@ function openModal(){
   $("#sc").value = S.scheme.corner;
   $("#se").value = S.scheme.edge;
   $("#swHide").checked = S.hidden;
+  renderColorUI();
   drawGrid();
   modal.hidden = false; document.body.classList.add("lock");
 }
@@ -1045,6 +1143,7 @@ $("#totop").addEventListener("click", function(){ window.scrollTo({top:0,behavio
 /* ---------- boot ---------- */
 [].forEach.call($("#seg").querySelectorAll("button"), function(x){ x.classList.toggle("on", x.dataset.mode===S.mode); });
 rebuild();
+applyColors();
 update(true, false);
 })();
 </script>
